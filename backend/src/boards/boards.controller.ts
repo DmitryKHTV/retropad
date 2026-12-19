@@ -1,4 +1,4 @@
-import {Body, Controller, Delete, Get, Param, Patch, Post, UseGuards} from '@nestjs/common';
+import {Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, UseGuards} from '@nestjs/common';
 import {BoardsService} from "./boards.service";
 import {CreateBoardDto, FindBoardParamsDto, UpdateBoardDto} from "./dto";
 import {JwtAuthGuard} from "../auth/guards";
@@ -23,6 +23,12 @@ export class BoardsController {
     @Post()
     create(@CurrentUser() user: SafeUser, @Body() dto: CreateBoardDto) {
         return this.boardsService.create(dto.title, user.id);
+    }
+
+    @Post(':id/next-stage')
+    @HttpCode(200)
+    nextStage(@CurrentUser() user: SafeUser, @Param() params: FindBoardParamsDto, @SocketId() socketId?: string) {
+        return this.boardsService.setBoardNextStage(params.id, user.id, socketId);
     }
 
     @Patch(':id')

@@ -6,6 +6,13 @@ datasource db {
   provider = "postgresql"
 }
 
+enum BoardStage {
+    PREPARE
+    DATA_COLLECTING
+    VOTING
+    FINISH
+}
+
 model Board {
   id        String   @id @default(uuid())
   title     String
@@ -18,6 +25,8 @@ model Board {
   columns Column[]
   members BoardMember[]
   votes   Vote[]
+
+  currentStage BoardStage @default(PREPARE)
 
   @@index([ownerId])
 }
