@@ -6,6 +6,7 @@ export interface Board {
     title: string;
     ownerId: string;
     myRole: EffectiveRole;
+    currentStage: 'PREPARE' | 'DATA_COLLECTING' | 'VOTING' | 'FINISH';
     createdAt: string;
     updatedAt: string;
 }

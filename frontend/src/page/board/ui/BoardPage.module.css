@@ -6,14 +6,78 @@
     align-items: center;
 
     .header{
+        display: grid;
+        width: 100%;
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: center;
+        gap: var(--gaps-m);
+    }
+
+    .titleRow{
+        width: 100%;
+        display: grid;
+        grid-template-columns: minmax(66px, 1fr) minmax(0, auto) minmax(66px, 1fr);
+        align-items: center;
+        justify-items: start;
+        gap: var(--gaps-m);
+
+        > :first-child{
+            grid-column: 2;
+            justify-self: stretch;
+        }
+    }
+
+    @media (max-width: 640px){
+        .titleRow h1{
+            font-size: clamp(17px, 4.35vw, 26px);
+        }
+    }
+
+    .toolbar{
+        display: flex;
+        flex-direction: column;
+        gap: var(--gaps-m);
+        width: 100%;
+    }
+
+    .voting:empty{
+        display: none;
+    }
+
+    .voting{
         display: flex;
         align-items: center;
-        justify-content: center;
         flex-wrap: wrap;
         gap: var(--gaps-m);
     }
 
+    @media (max-width: 360px){
+        .titleRow{
+            width: calc(100% + 2 * var(--gaps-m));
+        }
+
+        .voting{
+            gap: var(--gap-s);
+        }
+    }
+
+    @media (min-width: 900px){
+        .toolbar{
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+
+            > :not(.voting){
+                grid-column: 2;
+            }
+        }
+
+        .voting{
+            grid-area: 1 / 1;
+        }
+    }
+
     .plainTitle{
+        overflow-wrap: anywhere;
         margin: 0;
         text-align: center;
     }
@@ -30,7 +94,7 @@
         min-height: min(400px, 100dvh - var(--navbar-height));
         overflow-x: auto;
         width: 100%;
-        padding: clamp(16px, 7vh, 60px) 0;
+        padding-bottom: clamp(16px, 7vh, 60px);
 
         scrollbar-width: thin;
         scrollbar-color: var(--surface-raised-top) transparent;

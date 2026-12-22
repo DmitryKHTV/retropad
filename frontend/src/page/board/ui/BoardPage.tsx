@@ -17,9 +17,10 @@ import {SortableContext, horizontalListSortingStrategy} from '@dnd-kit/sortable'
 import {SortableColumn, useReorderColumn} from "@/features/column/reorder-column";
 import {AddColumnButton} from "@/features/column/add-column";
 import {EditBoardTitle} from "@/features/board/edit-board";
+import {BoardStage} from "@/features/board/advance-stage";
 import {BoardColumn} from "@/widgets/board-column";
 import {BoardMembersPanel} from "@/widgets/board-members";
-import {VotesBudget} from "@/features/sticker/vote-sticker";
+import {type StickerVoting, VotesBudget} from "@/features/sticker/vote-sticker";
 import {SortByVotesToggle, useSortByVotes, sortStickersByVotes} from "@/features/sticker/sort-by-votes";
 import {useMe} from "@/entities/user";
 import {canManageBoard} from "@/shared/lib/permissions";
@@ -76,8 +77,12 @@ export const BoardPage = (props: BoardPageProps) => {
     }
 
     const isOwner = canManageBoard(boardData.myRole);
+    const isCollecting = boardData.currentStage === 'DATA_COLLECTING';
+    const voting: StickerVoting = boardData.currentStage === 'VOTING'
+        ? boardData.myVotes
+        : boardData.currentStage === 'FINISH' ? 'results' : 'hidden';
     // View-only re-rank; the persisted sticker `order` is never touched.
-    const columns = sortByVotes.active
+    const columns = voting !== 'hidden' && sortByVotes.active
         ? boardData.columns.map((c) => ({...c, stickers: sortStickersByVotes(c.stickers)}))
         : boardData.columns;
     const columnIds = columns.map((c) => c.id);
@@ -106,14 +111,30 @@ export const BoardPage = (props: BoardPageProps) => {
     return (
         <main className={cls.wrapper}>
             <div className={cls.header}>
-                {isOwner
-                    ? <EditBoardTitle id={boardData.id} title={boardData.title} />
-                    : <h1 className={cls.plainTitle}>{boardData.title}</h1>}
-                <VotesBudget left={boardData.myVotes.left} max={boardData.myVotes.max} />
-                <SortByVotesToggle active={sortByVotes.active} onToggle={sortByVotes.toggle} />
-                <BoardMembersPanel boardId={id} myRole={boardData.myRole} />
+                <div className={cls.titleRow}>
+                    {isOwner
+                        ? <EditBoardTitle id={boardData.id} title={boardData.title} />
+                        : <h1 className={cls.plainTitle}>{boardData.title}</h1>}
+                    <BoardMembersPanel boardId={id} myRole={boardData.myRole} />
+                </div>
+                <BoardStage boardId={id} stage={boardData.currentStage} isOwner={isOwner} />
+                <div className={cls.toolbar}>
+                    {isOwner && <AddColumnButton boardId={id} order={columns.length} />}
+                    <div className={cls.voting}>
+                        {isCollecting && (
+                            <span className={cls.content} data-testid="collection-notice">
+                                Other people’s stickers are hidden until voting starts.
+                            </span>
+                        )}
+                        {boardData.currentStage === 'VOTING' && (
+                            <VotesBudget left={boardData.myVotes.left} max={boardData.myVotes.max} />
+                        )}
+                        {voting !== 'hidden' && (
+                            <SortByVotesToggle active={sortByVotes.active} onToggle={sortByVotes.toggle} />
+                        )}
+                    </div>
+                </div>
             </div>
-            {isOwner && <AddColumnButton boardId={id} order={columns.length} />}
             <DndContext
                 sensors={sensors}
                 collisionDetection={closestCenter}
@@ -125,13 +146,13 @@ export const BoardPage = (props: BoardPageProps) => {
                     <div className={cls.columnsWrapper} data-testid="board-scroll">
                         {columns.map((column) => (
                             <SortableColumn key={`column-${column.id}`} id={column.id} disabled={!isOwner}>
-                                <BoardColumn column={column} myRole={boardData.myRole} userId={me.id} votesLeft={boardData.myVotes.left} />
+                                <BoardColumn column={column} myRole={boardData.myRole} userId={me.id} voting={voting} />
                             </SortableColumn>
                         ))}
                     </div>
                 </SortableContext>
                 <DragOverlay dropAnimation={null}>
-                    {activeColumn ? <BoardColumn column={activeColumn} myRole={boardData.myRole} userId={me.id} votesLeft={boardData.myVotes.left} /> : null}
+                    {activeColumn ? <BoardColumn column={activeColumn} myRole={boardData.myRole} userId={me.id} voting={voting} /> : null}
                 </DragOverlay>
             </DndContext>
         </main>

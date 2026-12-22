@@ -16,6 +16,9 @@ async function failVotes(page: Page) {
 }
 
 async function gotoBoard(page: Page, boardId: string) {
+    const advance = () => page.request.post(`http://localhost:3000/boards/${boardId}/next-stage`);
+    expect((await advance()).status()).toBe(200);
+    expect((await advance()).status()).toBe(200);
     await page.goto(`/board/${boardId}`);
     await expect(page.getByTestId('board-column').first()).toBeVisible();
 }

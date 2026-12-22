@@ -1,11 +1,25 @@
 .root {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(34px, 1fr) minmax(0, auto) minmax(34px, 1fr);
     align-items: center;
-    justify-content: center;
+    justify-items: start;
     gap: var(--gaps-m);
 }
 
 .title {
+    grid-column: 2;
     margin: 0;
+    overflow-wrap: anywhere;
+    text-align: center;
+}
+
+.root:has(input) {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+}
+
+.root input {
+    width: min(100%, 360px);
+    min-width: 0;
     text-align: center;
 }

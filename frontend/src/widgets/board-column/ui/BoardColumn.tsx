@@ -1,5 +1,6 @@
 'use client'
 
+import type {StickerVoting} from "@/features/sticker/vote-sticker";
 import {ColumnCard, type ColumnWithStickers} from "@/entities/column";
 import {EditColumnTitle} from "@/features/column/edit-column";
 import {DeleteColumnButton} from "@/features/column/delete-column";
@@ -12,13 +13,13 @@ interface BoardColumnProps {
     column: ColumnWithStickers;
     myRole: EffectiveRole;
     userId: string;
-    votesLeft: number;
+    voting: StickerVoting;
 }
 
 // Column structure (rename/delete/add-sticker) is gated by role. Stickers are
 // always rendered through ColumnSticker — even a VIEWER needs it, because voting
 // is open to every role; edit/delete slots gate themselves inside it.
-export const BoardColumn = ({column, myRole, userId, votesLeft}: BoardColumnProps) => {
+export const BoardColumn = ({column, myRole, userId, voting}: BoardColumnProps) => {
     const canEdit = canEditBoard(myRole);
     const isOwner = canManageBoard(myRole);
     return (
@@ -37,7 +38,7 @@ export const BoardColumn = ({column, myRole, userId, votesLeft}: BoardColumnProp
                     sticker={sticker}
                     myRole={myRole}
                     userId={userId}
-                    votesLeft={votesLeft}
+                    voting={voting}
                 />
             )}
         />
