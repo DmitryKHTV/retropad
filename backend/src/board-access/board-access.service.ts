@@ -1,6 +1,6 @@
 import {ForbiddenException, Injectable, NotFoundException} from '@nestjs/common';
 import {PrismaService} from "../prisma/prisma.service";
-import {BoardRole} from "@prisma/client";
+import {BoardRole, BoardStage} from "@prisma/client";
 
 export type EffectiveRole = 'OWNER' | BoardRole;
 
@@ -59,7 +59,8 @@ export class BoardAccessService {
     /** OWNER moderates any sticker; EDITOR may only touch their own. */
     async assertCanTouchSticker(boardId: string, userId: string, authorId: string): Promise<void> {
         const role = await this.assertCanEdit(boardId, userId);
-        if (role === BoardRole.EDITOR && authorId !== userId) {
+        const board = await this.prisma.board.findUnique({where: {id: boardId}, select: {currentStage: true}});
+        if ((role === BoardRole.EDITOR || board?.currentStage === BoardStage.DATA_COLLECTING) && authorId !== userId) {
             throw new ForbiddenException("You don't own this sticker");
         }
     }

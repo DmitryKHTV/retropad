@@ -75,6 +75,7 @@ export class BoardsService {
                                 include: {
                                     author: {select: {id: true, name: true, email: true}},
                                 },
+                                where: { OR: [{authorId: requesterId}, {column: {board: {currentStage: { not: BoardStage.DATA_COLLECTING}}}}] },
                             },
                         },
                         orderBy: {order: 'asc'},
