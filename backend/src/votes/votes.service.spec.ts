@@ -1,6 +1,6 @@
 import {ConflictException, ForbiddenException, NotFoundException} from '@nestjs/common';
 import {Test} from '@nestjs/testing';
-import {Prisma} from "@prisma/client";
+import {BoardStage, Prisma} from "@prisma/client";
 import {VotesService} from "./votes.service";
 import {PrismaService} from "../prisma/prisma.service";
 import {BoardAccessService} from "../board-access/board-access.service";
@@ -27,6 +27,7 @@ describe('VotesService', () => {
     let service: VotesService;
 
     const tx = {
+        board: {findUnique: jest.fn()},
         vote: {aggregate: jest.fn(), upsert: jest.fn(), findUnique: jest.fn(), update: jest.fn(), delete: jest.fn()},
     };
     const prisma = {sticker: {findUnique: jest.fn()}, $transaction: jest.fn()};
@@ -43,6 +44,7 @@ describe('VotesService', () => {
         jest.resetAllMocks();
         prisma.sticker.findUnique.mockResolvedValue({column: {boardId: BOARD_ID}});
         boardAccess.assertCanView.mockResolvedValue('VIEWER');
+        tx.board.findUnique.mockResolvedValue({currentStage: BoardStage.VOTING});
         runCallbackWithTx();
 
         const module = await Test.createTestingModule({
@@ -60,6 +62,37 @@ describe('VotesService', () => {
     });
 
     afterEach(() => jest.restoreAllMocks());
+
+    describe.each(['addVote', 'removeVote'] as const)('%s stage checks', (method) => {
+        it.each([BoardStage.PREPARE, BoardStage.DATA_COLLECTING, BoardStage.FINISH])(
+            'rejects changes during %s without writing or notifying',
+            async (currentStage) => {
+                tx.board.findUnique.mockResolvedValue({currentStage});
+                await expect(service[method](STICKER_ID, USER_ID)).rejects.toThrow(ForbiddenException);
+                for (const operation of Object.values(tx.vote)) expect(operation).not.toHaveBeenCalled();
+                expect(boardEvents.boardChanged).not.toHaveBeenCalled();
+            },
+        );
+
+        it('returns 404 if the board disappeared after checking access', async () => {
+            tx.board.findUnique.mockResolvedValue(null);
+            await expect(service[method](STICKER_ID, USER_ID)).rejects.toThrow(NotFoundException);
+            expect(boardEvents.boardChanged).not.toHaveBeenCalled();
+        });
+
+        it('checks the stage again after a serialization conflict', async () => {
+            tx.board.findUnique
+                .mockResolvedValueOnce({currentStage: BoardStage.VOTING})
+                .mockResolvedValueOnce({currentStage: BoardStage.FINISH});
+            const readVotes = method === 'addVote' ? tx.vote.aggregate : tx.vote.findUnique;
+            readVotes.mockRejectedValueOnce(serializationFailure());
+
+            await expect(service[method](STICKER_ID, USER_ID)).rejects.toThrow(ForbiddenException);
+            expect(tx.board.findUnique).toHaveBeenCalledTimes(2);
+            expect(readVotes).toHaveBeenCalledTimes(1);
+            expect(boardEvents.boardChanged).not.toHaveBeenCalled();
+        });
+    });
 
     describe('addVote', () => {
         it('throws 404 for a missing sticker before checking access', async () => {

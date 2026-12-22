@@ -2,7 +2,7 @@ import {ConflictException, ForbiddenException, Injectable, NotFoundException} fr
 import {PrismaService} from "../prisma/prisma.service";
 import {BoardAccessService} from "../board-access/board-access.service";
 import {BoardEventsService} from "../realtime/board-events.service";
-import {Prisma, Vote} from "@prisma/client";
+import {BoardStage, Prisma, Vote} from "@prisma/client";
 import {MAX_VOTES_COUNT, SERIALIZATION_MAX_ATTEMPTS} from "./votes.constants";
 
 // Postgres reports a serialization failure either on a statement inside the
@@ -56,10 +56,22 @@ export class VotesService {
         return sticker.column.boardId;
     }
 
+    private async assertVotingOpen(tx: Prisma.TransactionClient, boardId: string): Promise<void> {
+        const board = await tx.board.findUnique({
+            where: {id: boardId},
+            select: {currentStage: true},
+        });
+        if (!board) throw new NotFoundException(`Board with id ${boardId} not found`);
+        if (board.currentStage !== BoardStage.VOTING) {
+            throw new ForbiddenException('Voting is not open on this board');
+        }
+    }
+
     async addVote(stickerId: string, requesterId: string, socketId?: string): Promise<Vote> {
         const boardId = await this.resolveBoardIdOrThrow(stickerId);
         await this.boardAccess.assertCanView(boardId, requesterId);
         const vote = await this.withSerializableRetry(() => this.prisma.$transaction(async (tx) => {
+            await this.assertVotingOpen(tx, boardId);
             // Single-table thanks to the denormalized boardId: under Serializable
             // this keeps the predicate lock on a narrow slice of one index instead
             // of spanning Vote + Sticker + Column.
@@ -84,6 +96,7 @@ export class VotesService {
         await this.boardAccess.assertCanView(boardId, requesterId);
 
         const val = await this.withSerializableRetry(() => this.prisma.$transaction(async (tx) => {
+            await this.assertVotingOpen(tx, boardId);
             const vote = await tx.vote.findUnique({
                 where: {stickerId_userId: {stickerId, userId: requesterId}},
             });

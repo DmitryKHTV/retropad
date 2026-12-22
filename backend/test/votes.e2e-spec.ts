@@ -26,6 +26,8 @@ describe('votes (e2e)', () => {
     app = await createTestApp();
     owner = await signUp(app);
     board = await createBoard(owner);
+    await owner.agent.post(`/boards/${board.id}/next-stage`).expect(200);
+    await owner.agent.post(`/boards/${board.id}/next-stage`).expect(200);
   });
 
   afterAll(async () => {
@@ -36,6 +38,34 @@ describe('votes (e2e)', () => {
     const res = await user.agent.get(`/boards/${board.id}`).expect(200);
     return (res.body as BoardPayload).myVotes;
   }
+
+  it('only accepts changes during voting and keeps the final tally', async () => {
+    const retro = await createBoard(owner);
+    const sticker = await createSticker(owner, retro.columnIds[0]);
+    const votes = `/stickers/${sticker}/votes`;
+    const advance = () =>
+      owner.agent.post(`/boards/${retro.id}/next-stage`).expect(200);
+    const expectClosed = async () => {
+      await owner.agent.post(votes).expect(403);
+      await owner.agent.delete(votes).expect(403);
+    };
+
+    await expectClosed();
+    await advance();
+    await expectClosed();
+    await advance();
+    await owner.agent.post(votes).expect(201);
+    await owner.agent.post(votes).expect(201);
+    await owner.agent.delete(votes).expect(200);
+    await advance();
+    await expectClosed();
+
+    const res = await owner.agent.get(`/boards/${retro.id}`).expect(200);
+    expect((res.body as BoardPayload).columns[0].stickers[0].votes).toEqual({
+      total: 1,
+      mine: 1,
+    });
+  });
 
   it('a viewer can vote', async () => {
     const viewer = await signUp(app);
